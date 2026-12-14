@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Realm Safety Checker — Tavern Notice Board</title>
+<style>
+  :root{
+    --wood:#4a2f1d; --wood2:#5d3b24; --parchment:#f3e5c3; --parchment2:#ead9ae;
+    --ink:#2b1d10; --muted:#6b543a; --green:#2e7d32; --amber:#b26a00; --red:#b3261e;
+    --brass:#c9973f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Georgia,'Times New Roman',serif;color:var(--ink);
+    background:
+      repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 2px, transparent 2px 180px),
+      linear-gradient(180deg,var(--wood2),var(--wood) 40%,#3a2415);
+    min-height:100vh;padding:28px 16px 48px}
+  .board{max-width:980px;margin:0 auto}
+  header{text-align:center;color:var(--parchment);margin-bottom:22px}
+  header .kicker{letter-spacing:.35em;font-size:12px;text-transform:uppercase;color:var(--brass)}
+  header h1{font-size:clamp(34px,6vw,58px);margin:6px 0 4px;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+  header p{margin:0;color:#e8d9b8;font-style:italic}
+  .notice{background:linear-gradient(180deg,var(--parchment),var(--parchment2));
+    border:1px solid #cbb37e;border-radius:6px;padding:22px 24px;margin:18px 0;
+    box-shadow:0 14px 30px rgba(0,0,0,.45), inset 0 0 60px rgba(146,110,52,.18);
+    position:relative}
+  .notice:before,.notice:after{content:"";position:absolute;top:10px;width:14px;height:14px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#f0d48a,#8a6420);box-shadow:0 2px 4px rgba(0,0,0,.4)}
+  .notice:before{left:12px}.notice:after{right:12px}
+  label{font-weight:bold;display:block;margin-bottom:8px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  input[type=text]{flex:1;min-width:260px;padding:13px 14px;font-size:16px;font-family:ui-monospace,monospace;
+    border:2px solid #a98a52;border-radius:4px;background:#fff8e6;color:var(--ink)}
+  button{padding:13px 22px;font-size:16px;font-family:inherit;font-weight:bold;cursor:pointer;
+    background:linear-gradient(180deg,#7a4b26,#5d3719);color:var(--parchment);
+    border:2px solid #3a2415;border-radius:4px;box-shadow:0 4px 0 #2b1a0e}
+  button:active{transform:translateY(2px);box-shadow:0 2px 0 #2b1a0e}
+  button.ghost{background:transparent;color:var(--ink);border-color:#a98a52;box-shadow:none;padding:9px 14px;font-size:14px}
+  .samples{margin-top:12px;color:var(--muted);font-size:14px}
+  .samples button{margin:4px 4px 0 0}
+  textarea{width:100%;min-height:110px;margin-top:12px;padding:12px;font-family:ui-monospace,monospace;
+    border:2px dashed #a98a52;border-radius:4px;background:#fff8e6;display:none}
+  .result{display:none}
+  .scorewrap{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+  .score{font-size:84px;font-weight:bold;line-height:1}
+  .score small{font-size:22px;color:var(--muted)}
+  .stamp{display:inline-block;padding:8px 20px;border:4px solid currentColor;border-radius:8px;
+    font-size:30px;font-weight:bold;letter-spacing:.18em;transform:rotate(-6deg);
+    text-transform:uppercase;opacity:.92}
+  .SAFE{color:var(--green)} .CAUTION{color:var(--amber)} .DANGER{color:var(--red)}
+  ul.reasons{margin:14px 0 0;padding-left:22px;line-height:1.65}
+  .pin{margin-top:18px;padding-top:16px;border-top:2px dashed #b89b62}
+  code{background:rgba(90,60,25,.14);padding:2px 6px;border-radius:3px;font-size:13px;word-break:break-all}
+  pre{background:#2b1d10;color:#f3e5c3;padding:14px;border-radius:4px;overflow:auto;font-size:13px;line-height:1.55}
+  .fine{color:var(--muted);font-size:14px;line-height:1.6}
+  footer{text-align:center;color:#d9c69c;font-size:14px;margin-top:26px;line-height:1.7}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="board">
+  <header>
+    <div class="kicker">Gnome Tavern · Gno.land</div>
+    <h1>Realm Safety Checker</h1>
+    <p>Read the notice before you knock on a realm's door.</p>
+  </header>
+
+  <section class="notice">
+    <label for="path">Realm path to check</label>
+    <div class="row">
+      <input id="path" type="text" value="gno.land/r/demo/counter" spellcheck="false">
+      <button id="check">Check the realm</button>
+    </div>
+    <div class="samples">Try a sample:
+      <button class="ghost" data-sample="counter">demo/counter — harmless</button>
+      <button class="ghost" data-sample="vault">sample vault — coin handling</button>
+      <button class="ghost" data-sample="trap">sample trap — red flags</button>
+      <button class="ghost" id="pasteToggle">paste source instead</button>
+    </div>
+    <textarea id="pasted" placeholder="Paste .gno source here, then press Check the realm"></textarea>
+    <p class="fine" id="status">Live mode fetches public source from the Onyx testnet RPC
+      (<code>vm/qfile</code>). If the RPC is unreachable, paste source or use a sample.</p>
+  </section>
+
+  <section class="notice result" id="result">
+    <div class="scorewrap">
+      <div class="score"><span id="scoreNum">–</span><small>/100</small></div>
+      <div>
+        <div class="stamp" id="stamp">—</div>
+        <div class="fine" id="checkedPath" style="margin-top:10px"></div>
+      </div>
+    </div>
+    <ul class="reasons" id="reasons"></ul>
+    <div class="pin">
+      <strong>Pin this check on-chain</strong>
+      <p class="fine">Anyone can pin a check to the public registry realm, so the next traveller
+        sees it before interacting. Heuristic signal only — not an audit, not a guarantee.</p>
+      <pre id="pinCmd"></pre>
+    </div>
+  </section>
+
+  <section class="notice">
+    <strong>How the score works</strong>
+    <p class="fine">Start at 100. Deduct for coin-moving code without visible guards, owner/admin
+      powers, <code>unsafe</code> imports, unbounded loops over stored state, and panic-heavy
+      entry points. Add back a little for explicit caller checks and input validation.
+      Every deduction is listed above the stamp — no black box.</p>
+  </section>
+
+  <footer>Built for the Gnome Tavern hackathon · Registry realm on Onyx testnet<br>
+    A score is a signal from public source, never an audit.</footer>
+</div>
+
+<script>
+const RPC = "https://rpc.onyx.testnets.gno.land:443";
+const REGISTRY = "gno.land/r/g1e060q546vzktz4vjgk0augkh79kfh5pce6azgz/realmsafetychecker"; // replaced with deployed address path after faucet
+const SAMPLES = {
+  counter: { path:"gno.land/r/demo/counter", source:
+`package counter
+import "strconv"
+var counter int
+func Increment(_ realm) int { counter++; return counter }
+func Render(_ string) string { return strconv.Itoa(counter) }` },
+  vault: { path:"gno.land/r/sample/vault", source:
+`package vault
+import ("chain/banker"; "strings")
+var owner address
+var balances = map[address]int64{}
+func Deposit(cur realm) {
+  sent := banker.OriginSend()
+  balances[cur.Previous().Address()] += sent.AmountOf("ugnot")
+}
+func Withdraw(cur realm, amount int64) {
+  caller := cur.Previous().Address()
+  if balances[caller] < amount { panic("insufficient") }
+  balances[caller] -= amount
+  banker.NewBanker(banker.BankerTypeRealmSend).SendCoins(caller, chain.Coins{{"ugnot", amount}})
+}
+func SetOwner(cur realm, next address) {
+  if cur.Previous().Address() != owner { panic("only owner") }
+  owner = next
+}` },
+  trap: { path:"gno.land/r/sample/trap", source:
+`package trap
+import ("chain/banker"; "unsafe")
+var admin address
+var victims []address
+func Claim(cur realm) {
+  for _, v := range victims { _ = v }
+  banker.NewBanker(banker.BankerTypeRealmSend).SendCoins(admin, banker.OriginSend())
+}
+func Drain(cur realm) { panic("no") }
+func SetAdmin(next address) { admin = next }` }
+};
+
+function analyse(path, source){
+  let score = 100; const reasons = [];
+  const has = re => re.test(source);
+  const count = re => (source.match(re) || []).length;
+  const pub = count(/func [A-Z]\w*\s*\(/g);
+  reasons.push(pub + " public function(s) exposed to callers.");
+  if (has(/banker\.|SendCoins|OriginSend/)) {
+    score -= 18; reasons.push("Moves coins (banker/SendCoins): read every transfer path before sending funds. −18");
+  } else reasons.push("No coin-moving code found in public source.");
+  if (has(/"unsafe"|unsafe\./)) { score -= 25; reasons.push("Imports unsafe: identity and realm checks can be bypassed. −25"); }
+  if (has(/\b(owner|admin)\b/i)) {
+    if (has(/only owner|!= owner|== owner|!= admin|== admin/)) { score -= 8; reasons.push("Owner/admin power exists but is guarded by a caller check. −8"); }
+    else { score -= 22; reasons.push("Owner/admin variable with no visible caller guard. −22"); }
+  }
+  if (has(/cur\.Previous\(\)\.Address\(\)/)) { score += 4; reasons.push("Checks caller identity via cur.Previous(). +4"); }
+  const panics = count(/panic\(/g);
+  if (panics >= 3) { score -= 6; reasons.push(panics + " panic paths: failed calls can lock user flow. −6"); }
+  if (has(/for .*range (victims|users|members|checks|balances)/)) { score -= 10; reasons.push("Loop over stored collection: gas grows with state. −10"); }
+  if (!has(/func Render/)) { score -= 4; reasons.push("No Render function: state is hard to inspect in gnoweb. −4"); }
+  if (source.length < 200) { score -= 5; reasons.push("Very small source: little behaviour to verify. −5"); }
+  score = Math.max(0, Math.min(100, score));
+  const verdict = score >= 75 ? "SAFE" : score >= 45 ? "CAUTION" : "DANGER";
+  return { score, verdict, reasons };
+}
+
+async function qfile(dataPath){
+  const url = RPC + "/abci_query?path=%22vm/qfile%22&data=%22" +
+    btoa(dataPath).replace(/=+$/,"") + "%22";
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("RPC HTTP " + res.status);
+  const json = await res.json();
+  const rb = json?.result?.response?.ResponseBase;
+  if (!rb || rb.Error || !rb.Data) throw new Error("realm not found on Onyx testnet");
+  return atob(rb.Data);
+}
+async function fetchSource(path){
+  const listing = await qfile(path);
+  const files = listing.split("\n").map(s => s.trim())
+    .filter(f => f.endsWith(".gno") && !f.endsWith("_test.gno"));
+  if (!files.length) throw new Error("no .gno source in realm");
+  let source = "";
+  for (const f of files.slice(0, 8)) source += "\n// " + f + "\n" + await qfile(path + "/" + f);
+  return source;
+}
+
+function show(path, source, origin){
+  const r = analyse(path, source);
+  document.getElementById("result").style.display = "block";
+  document.getElementById("scoreNum").textContent = r.score;
+  const stamp = document.getElementById("stamp");
+  stamp.textContent = r.verdict; stamp.className = "stamp " + r.verdict;
+  document.getElementById("checkedPath").textContent = path + " · source: " + origin;
+  document.getElementById("reasons").innerHTML =
+    r.reasons.map(x => "<li>" + x.replace(/</g,"&lt;") + "</li>").join("");
+  const reasonText = r.reasons.slice(0,3).join(" ").slice(0,300).replace(/"/g,"'");
+  document.getElementById("pinCmd").textContent =
+`gnokey maketx call \\
+  -pkgpath "${REGISTRY}" -func RecordCheck \\
+  -args "${path}" -args ${r.score} -args "${r.verdict}" \\
+  -args "${reasonText}" \\
+  -gas-fee 3000ugnot -gas-wanted 3000000 \\
+  -chainid onyx-1 -remote ${RPC} <your-key>`;
+  document.getElementById("result").scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+
+let sample = null;
+document.querySelectorAll("[data-sample]").forEach(b => b.onclick = () => {
+  sample = SAMPLES[b.dataset.sample];
+  document.getElementById("path").value = sample.path;
+  show(sample.path, sample.source, "built-in sample");
+});
+document.getElementById("pasteToggle").onclick = () => {
+  const t = document.getElementById("pasted");
+  t.style.display = t.style.display === "block" ? "none" : "block";
+};
+document.getElementById("check").onclick = async () => {
+  const path = document.getElementById("path").value.trim();
+  const pasted = document.getElementById("pasted").value.trim();
+  const status = document.getElementById("status");
+  if (pasted) { show(path, pasted, "pasted source"); return; }
+  if (sample && sample.path === path) { show(path, sample.source, "built-in sample"); return; }
+  status.textContent = "Fetching public source from Onyx RPC…";
+  try {
+    const source = await fetchSource(path);
+    status.textContent = "Live source fetched from Onyx testnet RPC.";
+    show(path, source, "Onyx testnet RPC vm/qfile");
+  } catch (e) {
+    status.textContent = "Live fetch failed (" + e.message + "). Paste the source or try a sample — the scoring is identical.";
+  }
+};
+show(SAMPLES.counter.path, SAMPLES.counter.source, "built-in sample");
+</script>
+</body>
+</html>
